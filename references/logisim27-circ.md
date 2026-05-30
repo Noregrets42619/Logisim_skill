@@ -30,6 +30,7 @@ Input Pin:
 
 ```xml
 <comp lib="0" loc="(120,180)" name="Pin">
+  <a name="facing" val="east"/>
   <a name="tristate" val="false"/>
   <a name="width" val="4"/>
   <a name="label" val="input_name"/>
@@ -48,6 +49,12 @@ Output Pin:
   <a name="labelloc" val="east"/>
 </comp>
 ```
+
+Facing convention:
+
+- Module inputs normally sit to the left of the logic and face right: `facing="east"`.
+- Module outputs normally sit to the right of the logic and face left: `facing="west"`.
+- Apply this per sub-block, not only for the whole page. A left-side input for an ALU section faces east even if the whole page has other blocks around it.
 
 On-canvas Text:
 
@@ -85,8 +92,23 @@ Important offsets:
 
 ## Layout Heuristics
 
-- Put user inputs on the left or below, outputs on the right or separated lanes.
+- Treat Pins, Tunnels, Probes, and Text as visible boxes. Do not layout by port coordinate alone.
+- A visible input/output Pin generally consumes at least two grid positions. Multi-bit Pins with value boxes consume more horizontal width and need extra vertical clearance.
+- Never stack visible Pins, Tunnels, or labels at one-grid pitch. Use at least two grid positions for tiny 1-bit items and three to four grid positions for multi-bit Pins or labels such as `RESULT`, `ADD_CARRY`, `expected`, or mux input names.
+- For dense component ports such as mux inputs or RAM controls, put visible labels/Pins in a breakout area away from the component with wider spacing, then connect to the dense component ports with short stubs.
+- Put user inputs on the left or below, outputs on the right or separated lanes, with facing set toward the local logic.
 - Leave open space around wide data buses and multi-bit Pin value boxes.
 - Move outputs to a different lane instead of letting labels overlap a RAM/ROM data display.
 - Route control feedback above or below the datapath and drop into ports with short vertical stubs.
 - Cross wires only in open space.
+
+## Constants And Manual Inputs
+
+Be strict about constants:
+
+- Do not replace user-operable functional inputs with constants just to make a demo run.
+- For adders and ALUs, `A`, `B`, `cin`, `bin`, operation select, result select, carry-chain inputs, borrow-chain inputs, and compare inputs should be input Pins or driven by earlier logic.
+- Carry-out and borrow-out are outputs, not labels for hidden fixed input values.
+- Constants are appropriate for fixed design facts, such as increment-by-1, a ROM-programmed value, an address base required by the specification, or validation harness stimuli.
+- If a control pin is default-enabled in Logisim and the circuit should always be enabled, leave it unconnected rather than adding a constant `1`.
+- If the user needs to operate a control signal, expose it as a Pin even if a test harness later fixes it.

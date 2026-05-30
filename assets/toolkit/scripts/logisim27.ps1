@@ -36,7 +36,7 @@ function Assert-LogisimJar {
     param([string]$JarPath)
 
     if (-not (Test-Path -LiteralPath $JarPath)) {
-        throw "Missing Logisim JAR: $JarPath. Run scripts\download-logisim.ps1 or place the JAR there."
+        throw "Missing Logisim JAR: $JarPath. Ask the user for an existing Logisim 2.7.1 JAR path, or ask permission to download the validation runtime with scripts\acquire-logisim-runtime.ps1. If the user has a preferred Git source, use scripts\acquire-logisim-from-git.ps1 instead."
     }
 
     if (-not (Test-JarMagic -Path $JarPath)) {

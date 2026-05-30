@@ -1,8 +1,16 @@
 param(
-    [string]$OutFile = "tools\logisim-generic-2.7.1.jar"
+    [string]$OutFile = "tools\logisim-generic-2.7.1.jar",
+    [ValidateSet("All", "Debian", "SourceForge")]
+    [string]$Source = "All",
+    [string]$ExpectedSha256 = "",
+    [switch]$AcceptDownload
 )
 
 $ErrorActionPreference = "Stop"
+
+if (-not $AcceptDownload) {
+    throw "Refusing to download Logisim automatically. Re-run only after user consent with -AcceptDownload."
+}
 
 function Test-JarMagic {
     param([string]$Path)
@@ -23,6 +31,19 @@ function Test-JarMagic {
     }
     finally {
         $stream.Dispose()
+    }
+}
+
+function Assert-ExpectedHash {
+    param([string]$Path)
+
+    if (-not $ExpectedSha256) {
+        return
+    }
+
+    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -ne $ExpectedSha256.ToLowerInvariant()) {
+        throw "SHA256 mismatch. Expected $ExpectedSha256 but got $actual"
     }
 }
 
@@ -68,15 +89,13 @@ function Expand-DebianPackage {
         throw "Debian package does not contain data.tar.xz"
     }
 
-    # Windows tar may fail on Unix links in the package. That is acceptable
-    # as long as the application JAR is extracted.
-    $previousNativeCommandPreference = $ErrorActionPreference
+    $previousPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
         tar -xf $dataTar -C $rootDir 2>$null
     }
     finally {
-        $ErrorActionPreference = $previousNativeCommandPreference
+        $ErrorActionPreference = $previousPreference
     }
 
     $jar = Join-Path $rootDir "usr\share\logisim\logisim.jar"
@@ -105,13 +124,13 @@ function Extract-JarsFromDebianPackage {
     }
 
     $dataTar = Join-Path $arDir "data.tar.xz"
-    $previousNativeCommandPreference = $ErrorActionPreference
+    $previousPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
         tar -xf $dataTar -C $rootDir 2>$null
     }
     finally {
-        $ErrorActionPreference = $previousNativeCommandPreference
+        $ErrorActionPreference = $previousPreference
     }
 
     Get-ChildItem -Recurse $rootDir -Filter "*.jar" | ForEach-Object {
@@ -160,52 +179,61 @@ if ($targetDir -and -not (Test-Path -LiteralPath $targetDir)) {
     New-Item -ItemType Directory -Path $targetDir | Out-Null
 }
 
-$debUrl = "https://ftp.debian.org/debian/pool/main/l/logisim/logisim_2.7.1~dfsg-4_all.deb"
-$debFile = Join-Path $targetDir "logisim_2.7.1-dfsg-4_all.deb"
-
-try {
-    Invoke-Download -Url $debUrl -Target $debFile
-    Expand-DebianPackage -DebFile $debFile -TargetJar $OutFile
-    if (Test-JarMagic -Path $OutFile) {
-        Install-DebianRuntimeDeps -BaseDir $targetDir
-        $item = Get-Item -LiteralPath $OutFile
-        Write-Host "Extracted valid JAR from Debian package: $($item.FullName) ($($item.Length) bytes)"
-        exit 0
-    }
-}
-catch {
-    Write-Warning "Debian package route failed: $($_.Exception.Message)"
-}
-
-$urls = @(
-    "https://raw.githubusercontent.com/devanshdalal/Logisim-CPU-processor/master/logisim-generic-2.7.1.jar",
-    "https://sourceforge.net/projects/circuit/files/2.7.x/2.7.1/logisim-generic-2.7.1.jar/download",
-    "https://downloads.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar",
-    "https://cfhcable.dl.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar",
-    "https://phoenixnap.dl.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar",
-    "https://netix.dl.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar"
-)
-
 $lastError = $null
-foreach ($url in $urls) {
+
+if ($Source -eq "All" -or $Source -eq "Debian") {
     try {
-        Invoke-Download -Url $url -Target $OutFile
+        $debUrl = "https://ftp.debian.org/debian/pool/main/l/logisim/logisim_2.7.1~dfsg-4_all.deb"
+        $debFile = Join-Path $targetDir "logisim_2.7.1-dfsg-4_all.deb"
+        Invoke-Download -Url $debUrl -Target $debFile
+        Expand-DebianPackage -DebFile $debFile -TargetJar $OutFile
         if (Test-JarMagic -Path $OutFile) {
+            Assert-ExpectedHash -Path $OutFile
+            Install-DebianRuntimeDeps -BaseDir $targetDir
             $item = Get-Item -LiteralPath $OutFile
-            Write-Host "Downloaded valid JAR: $($item.FullName) ($($item.Length) bytes)"
+            Write-Host "Extracted valid Logisim JAR from Debian package: $($item.FullName) ($($item.Length) bytes)"
             exit 0
         }
-
-        $length = 0
-        if (Test-Path -LiteralPath $OutFile) {
-            $length = (Get-Item -LiteralPath $OutFile).Length
-        }
-        Write-Warning "Downloaded file is not a JAR. Length: $length bytes"
     }
     catch {
         $lastError = $_
-        Write-Warning $_.Exception.Message
+        Write-Warning "Debian package route failed: $($_.Exception.Message)"
+        if ($Source -eq "Debian") {
+            throw
+        }
     }
 }
 
-throw "Failed to download a valid Logisim 2.7.1 JAR. Last error: $lastError"
+if ($Source -eq "All" -or $Source -eq "SourceForge") {
+    $urls = @(
+        "https://sourceforge.net/projects/circuit/files/2.7.x/2.7.1/logisim-generic-2.7.1.jar/download",
+        "https://downloads.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar",
+        "https://cfhcable.dl.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar",
+        "https://phoenixnap.dl.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar",
+        "https://netix.dl.sourceforge.net/project/circuit/2.7.x/2.7.1/logisim-generic-2.7.1.jar"
+    )
+
+    foreach ($url in $urls) {
+        try {
+            Invoke-Download -Url $url -Target $OutFile
+            if (Test-JarMagic -Path $OutFile) {
+                Assert-ExpectedHash -Path $OutFile
+                $item = Get-Item -LiteralPath $OutFile
+                Write-Host "Downloaded valid Logisim JAR: $($item.FullName) ($($item.Length) bytes)"
+                exit 0
+            }
+
+            $length = 0
+            if (Test-Path -LiteralPath $OutFile) {
+                $length = (Get-Item -LiteralPath $OutFile).Length
+            }
+            Write-Warning "Downloaded file is not a JAR. Length: $length bytes"
+        }
+        catch {
+            $lastError = $_
+            Write-Warning $_.Exception.Message
+        }
+    }
+}
+
+throw "Failed to acquire a valid Logisim 2.7.1 JAR. Last error: $lastError"
