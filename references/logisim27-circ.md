@@ -73,6 +73,25 @@ Wire:
 <wire from="(120,180)" to="(220,180)"/>
 ```
 
+Subcircuit instance:
+
+```xml
+<comp loc="(520,220)" name="ALU_CORE"/>
+```
+
+Custom appearance outline:
+
+```xml
+<appear>
+  <rect fill="none" height="120" stroke="#000000" stroke-width="2" width="80" x="50" y="50"/>
+  <circ-port height="8" pin="80,120" width="8" x="46" y="66"/>
+  <circ-port height="10" pin="850,240" width="10" x="125" y="85"/>
+  <circ-anchor facing="east" height="6" width="6" x="127" y="87"/>
+</appear>
+```
+
+The `circ-port pin` coordinate must match the actual Pin location inside that subcircuit.
+
 ## Port Anchors
 
 Use `data/logisim27-components.json` or:
@@ -101,6 +120,8 @@ Important offsets:
 - Move outputs to a different lane instead of letting labels overlap a RAM/ROM data display.
 - Route control feedback above or below the datapath and drop into ports with short vertical stubs.
 - Cross wires only in open space.
+- For complex deliverables, keep `main` sparse and move repeated gates, bit-slices, and bus
+  splitting into subcircuits with custom appearances.
 
 ## Constants And Manual Inputs
 

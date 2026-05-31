@@ -1,4 +1,4 @@
 interface:
   display_name: "Logisim Simulation"
-  short_description: "Generate and verify Logisim simulation projects"
-  default_prompt: "Use $logisim-simulation to create, repair, and validate a Logisim 2.7.1 simulation project."
+  short_description: "Generate, package, and verify Logisim projects"
+  default_prompt: "Use $logisim-simulation to create, package, repair, and validate a Logisim 2.7.1 simulation project."

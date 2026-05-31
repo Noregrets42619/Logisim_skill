@@ -60,6 +60,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\acquire-logisim-from
 
 The Git helper requires a user-specified `-RepoUrl` and `-AcceptDownload`; it never chooses a repository by itself.
 
+## Structural Checks
+
+For packaged deliverables, run structural checks before or after Logisim CLI validation. These
+checks catch common failures that Logisim can still load, such as an oversized `main`, missing
+multi-bit Pins, forbidden hidden components, duplicate component coordinates, and validation-only
+`halt` Pins left in the final artifact.
+
+Example for a clean 8-bit basic-gates ALU:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-circ-structure.ps1 `
+  -Path path\to\alu.circ `
+  -MainCircuit main `
+  -RequiredPins A:8:input,B:8:input,OP:2:input,F_IN:1:input,RESULT:8:output,F_OUT:1:output `
+  -ForbiddenLibs 3 `
+  -ForbiddenNames Adder,Subtractor `
+  -MaxMainComponents 12 `
+  -NoDuplicateLocations `
+  -NoFinalHalt
+```
+
+Use `-NoFinalHalt` only on final deliverables. Harness files may include `halt` so `-tty` runs can
+terminate.
+
 ## Timeouts
 
 If a CLI run hangs:

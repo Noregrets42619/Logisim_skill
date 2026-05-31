@@ -1,6 +1,6 @@
 ---
 name: logisim-simulation
-description: Generate, repair, lay out, integrate, and validate Logisim 2.7.1 simulation projects and .circ files. Use when Codex needs to create digital logic simulations from scratch, modify existing Logisim circuits, fix overlapping Pins/Tunnels/labels/value boxes, build readable diagrams for arbitrary components such as registers, counters, RAM, ROM, ALUs, controllers, buses, decoders, or CPUs, add on-canvas Text explanations, use Logisim component port coordinates, run command-line -tty validation, or package multiple circuits into one Logisim project.
+description: Generate, repair, lay out, integrate, package, and validate Logisim 2.7.1 simulation projects and .circ files. Use when Codex needs to create digital logic simulations from scratch, modify existing Logisim circuits, fix overlapping Pins/Tunnels/labels/value boxes, build readable hierarchical diagrams for arbitrary components such as registers, counters, RAM, ROM, ALUs, controllers, buses, decoders, or CPUs, use multi-bit Pins and Splitters for N-bit buses, add subcircuit appearance blocks, add on-canvas Text explanations, use Logisim component port coordinates, run command-line -tty validation, or package multiple circuits into one Logisim project.
 ---
 
 # Logisim Simulation
@@ -15,16 +15,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <skill-dir>\scripts\install-
 ```
 
 3. Create or edit Logisim `source="2.7.1"` XML directly. Prefer deterministic generation scripts for nontrivial circuits.
-4. Keep clean deliverables separate from test harnesses. Clean circuits should expose user-operated inputs and meaningful outputs. Harness circuits may add fixed stimuli, `halt`, counters, and comparators for automated validation.
-5. Before CLI validation, check whether `tools/logisim-generic-2.7.1.jar` exists. If it is missing, stop and ask the user whether they have a local Logisim JAR path, want to download the validation runtime from the built-in sources, or want to fetch a specified version from a specified Git repository. Do not fetch or download Logisim without explicit user consent.
-6. Run Logisim CLI validation after meaningful changes:
+4. For complex or repeated logic, design the circuit hierarchy before placing gates. Keep the top level as a clean user-facing interface and move implementation detail into subcircuits with custom appearances.
+5. Keep clean deliverables separate from test harnesses. Clean circuits should expose user-operated inputs and meaningful outputs. Harness circuits may add fixed stimuli, `halt`, counters, and comparators for automated validation.
+6. Before CLI validation, check whether `tools/logisim-generic-2.7.1.jar` exists. If it is missing, stop and ask the user whether they have a local Logisim JAR path, want to download the validation runtime from the built-in sources, or want to fetch a specified version from a specified Git repository. Do not fetch or download Logisim without explicit user consent.
+7. Run Logisim CLI validation after meaningful changes:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\logisim27.ps1 check
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\logisim27.ps1 run path\to\circuit.circ
 ```
 
-7. If validation uses multiple circuits, generate harness copies under a report or test directory and keep the final `.circ` project clean.
+8. If validation uses multiple circuits, generate harness copies under a report or test directory and keep the final `.circ` project clean.
+
+## Complex Circuit Packaging / Hierarchical Deliverables
+
+- For nontrivial N-bit datapaths, repeated bit-slices, ALUs, register files, controllers, or bus-heavy designs, default to a clean top-level circuit plus internal subcircuits.
+- The top-level circuit should show only the user-operated interface, a small number of explanatory Text notes, and one or a few compact subcircuit instances.
+- Implementation detail belongs inside subcircuits. Use subcircuits such as `CORE`, `BitSlice`, `RegisterCell`, or `Controller` instead of laying every gate, Tunnel, and bit wire on `main`.
+- For N-bit buses, default to native multi-bit Pins and Splitters/Joiners. If the user says "8-bit input/output", use width `8` Pins on the top level; do not expose `A0..A7`, `B0..B7`, or `R0..R7` at the top unless explicitly requested.
+- Give reusable subcircuits custom appearances with `<appear>`, `<circ-port>`, and `<circ-anchor>` so parent circuits display compact blocks rather than expanded internals.
+- When the user forbids a Logisim component family, make the structural constraint explicit in validation; for example, a basic-gates ALU must not include Arithmetic library components or hidden Adder/Subtractor blocks.
 
 ## Design Rules
 
@@ -47,6 +57,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\logisim27.ps1 run pa
 ## References
 
 - Read `references/logisim27-circ.md` when authoring `.circ` XML or wiring components.
+- Read `references/hierarchical-deliverables.md` before building complex circuits, N-bit datapaths, repeated bit-slices, or any deliverable expected to look like a compact module.
 - Read `references/validation.md` when setting up command-line checks, harnesses, or Java/Logisim troubleshooting.
 - Use `assets/toolkit/data/logisim27-components.json` or `scripts/component-port.ps1` for source-derived component port offsets.
 
@@ -57,6 +68,7 @@ The bundled toolkit under `assets/toolkit` contains:
 - `scripts/logisim27.ps1`: generic Logisim 2.7.1 check/run/integrate wrapper.
 - `scripts/acquire-logisim-runtime.ps1`: consent-gated downloader for the Logisim 2.7.1 validation runtime, using Debian package extraction first and SourceForge as fallback.
 - `scripts/acquire-logisim-from-git.ps1`: consent-gated helper for fetching a user-approved Logisim JAR from a user-specified Git repository.
+- `scripts/check-circ-structure.ps1`: structural checks for clean top-level Pins, forbidden components/libraries, duplicate coordinates, and final-artifact `halt` leakage.
 - `scripts/component-port.ps1`: component port coordinate helper.
 - `scripts/generate-integrated-project.ps1`: combines generated circuits into one project.
 - `data/logisim27-components.json`: Logisim 2.7.1 port anchors and offsets.
